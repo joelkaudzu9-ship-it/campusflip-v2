@@ -43,6 +43,22 @@ const quickReplyTexts = {
   meet: 'When and where can we meet?',
 };
 
+/** The WhatsApp icon if /whatsapp.svg exists in the site's public folder, otherwise a plain chat bubble. */
+function WhatsAppMark() {
+  const [missing, setMissing] = useState(false);
+  if (missing) return <MessageCircle size={20} />;
+  return (
+    <img
+      src="/whatsapp.svg"
+      alt=""
+      width={22}
+      height={22}
+      style={{ display: 'block' }}
+      onError={() => setMissing(true)}
+    />
+  );
+}
+
 function ListingDetailsSheet({
   onOpenSeller,
   listing,
@@ -73,7 +89,6 @@ function ListingDetailsSheet({
   const [savingBookmark, setSavingBookmark] = useState(false);
 
   const [showLightbox, setShowLightbox] = useState(false);
-  const [descriptionExpanded, setDescriptionExpanded] = useState(false);
 
   const draggedRef = useRef(false);
 
@@ -179,7 +194,6 @@ function ListingDetailsSheet({
       setReportReason('');
       setReportDetails('');
       setReportError('');
-      setDescriptionExpanded(false);
 
       try {
         const { data, error: queryError } = await supabase
@@ -390,8 +404,6 @@ function ListingDetailsSheet({
   const displayPrice = flashDeal ? flashDeal.deal_price : details?.price;
   const originalPrice = flashDeal ? flashDeal.original_price : null;
 
-  const descriptionLong = (details?.description || '').length > 200;
-  const showFullDescription = descriptionExpanded || !descriptionLong;
 
   const sellerInitials = (seller?.business_name || seller?.display_name || 'C')
     .trim()
@@ -809,12 +821,37 @@ function ListingDetailsSheet({
                     fontWeight: 800,
                     lineHeight: 1.25,
                     letterSpacing: -0.5,
-                    margin: '0 0 14px',
+                    margin: '0 0 12px',
                     color: 'var(--cf-navy)',
                   }}
                 >
                   {details.title}
                 </motion.h1>
+
+                {details.description && (
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: 0.08 }}
+                    style={{ margin: '0 0 18px' }}
+                  >
+                    <h2 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 800, color: 'var(--cf-navy)' }}>
+                      About this item
+                    </h2>
+                    <p
+                      style={{
+                        margin: 0,
+                        fontSize: 15,
+                        lineHeight: 1.75,
+                        color: 'var(--cf-body)',
+                        whiteSpace: 'pre-wrap',
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      {details.description}
+                    </p>
+                  </motion.div>
+                )}
 
                 <motion.div
                   initial={{ opacity: 0, y: 6 }}
@@ -928,67 +965,6 @@ function ListingDetailsSheet({
                 </motion.div>
               </div>
 
-              {/* DESCRIPTION CARD */}
-              {details.description && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.1 }}
-                  style={{
-                    margin: '12px 16px 0',
-                    padding: 18,
-                    background: '#fff',
-                    borderRadius: 18,
-                    border: '1px solid var(--cf-line)',
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 800,
-                      letterSpacing: 1,
-                      color: 'var(--cf-subtle)',
-                      marginBottom: 8,
-                    }}
-                  >
-                    DESCRIPTION
-                  </div>
-                  <p
-                    style={{
-                      margin: 0,
-                      fontSize: 14,
-                      lineHeight: 1.7,
-                      color: 'var(--cf-body)',
-                      whiteSpace: 'pre-wrap',
-                      overflow: 'hidden',
-                      display: '-webkit-box',
-                      WebkitLineClamp: showFullDescription ? 'unset' : 4,
-                      WebkitBoxOrient: 'vertical',
-                    }}
-                  >
-                    {details.description}
-                  </p>
-                  {descriptionLong && (
-                    <motion.button
-                      whileTap={{ scale: 0.97 }}
-                      onClick={() => setDescriptionExpanded(v => !v)}
-                      style={{
-                        marginTop: 10,
-                        border: 0,
-                        background: 'transparent',
-                        color: 'var(--cf-blue)',
-                        fontSize: 12,
-                        fontWeight: 800,
-                        cursor: 'pointer',
-                        padding: 0,
-                      }}
-                    >
-                      {descriptionExpanded ? 'Show less' : 'Read more'}
-                    </motion.button>
-                  )}
-                </motion.div>
-              )}
-
               {/* MEETING SPOT */}
               <motion.button
                 initial={{ opacity: 0 }}
@@ -1003,10 +979,10 @@ function ListingDetailsSheet({
                   gap: 14,
                   width: 'calc(100% - 32px)',
                   margin: '12px 16px 0',
-                  padding: 16,
+                  padding: 12,
                   background: '#fff',
                   border: '1px solid var(--cf-line)',
-                  borderRadius: 18,
+                  borderRadius: 16,
                   cursor: 'pointer',
                   textAlign: 'left',
                   color: 'var(--cf-navy)',
@@ -1015,15 +991,14 @@ function ListingDetailsSheet({
               >
                 <div
                   style={{
-                    width: 48,
-                    height: 48,
+                    width: 40,
+                    height: 40,
                     flexShrink: 0,
-                    borderRadius: 14,
-                    background: 'linear-gradient(135deg, var(--cf-blue), #1E40AF)',
+                    borderRadius: 12,
+                    background: 'var(--cf-blue)',
                     color: '#fff',
                     display: 'grid',
                     placeItems: 'center',
-                    boxShadow: '0 8px 20px rgba(37,99,235,.3)',
                   }}
                 >
                   <MapPin size={22} />
@@ -1062,14 +1037,11 @@ function ListingDetailsSheet({
               {/* SAFETY NOTE */}
               <div
                 style={{
-                  margin: '12px 16px 0',
-                  padding: '12px 14px',
-                  borderRadius: 14,
-                  background: '#FFFBEB',
-                  border: '1px solid #FDE68A',
-                  fontSize: 12,
+                  margin: '10px 16px 0',
+                  padding: '4px 6px',
+                  fontSize: 12.5,
                   lineHeight: 1.6,
-                  color: '#805B00',
+                  color: 'var(--cf-body)',
                   display: 'flex',
                   alignItems: 'flex-start',
                   gap: 8,
@@ -1116,12 +1088,10 @@ function ListingDetailsSheet({
                   bottom: 0,
                   zIndex: 15,
                   display: 'flex',
-                  gap: 10,
-                  padding: '12px 16px calc(12px + env(safe-area-inset-bottom))',
-                  background: 'rgba(245,248,255,.94)',
-                  backdropFilter: 'blur(20px)',
-                  WebkitBackdropFilter: 'blur(20px)',
-                  borderTop: '1px solid var(--cf-line)',
+                  gap: 12,
+                  padding: '28px 18px calc(22px + env(safe-area-inset-bottom))',
+                  background: 'linear-gradient(to top, var(--cf-bg, #F5F8FF) 62%, rgba(245,248,255,0))',
+                  pointerEvents: 'none',
                 }}
               >
                 <motion.button
@@ -1130,12 +1100,14 @@ function ListingDetailsSheet({
                   disabled={savingBookmark}
                   aria-label={isSaved ? 'Remove from saved' : 'Save listing'}
                   style={{
-                    width: 52,
-                    height: 52,
+                    pointerEvents: 'auto',
+                    boxShadow: '0 8px 22px rgba(15,23,42,.12)',
+                    width: 56,
+                    height: 56,
                     flexShrink: 0,
                     display: 'grid',
                     placeItems: 'center',
-                    borderRadius: 16,
+                    borderRadius: 28,
                     border: isSaved ? '1px solid var(--cf-blue)' : '1px solid var(--cf-line)',
                     background: isSaved ? 'var(--cf-blue)' : '#fff',
                     color: isSaved ? '#fff' : 'var(--cf-navy)',
@@ -1165,10 +1137,11 @@ function ListingDetailsSheet({
                   }}
                   transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
                   style={{
+                    pointerEvents: 'auto',
                     flex: 1,
-                    minHeight: 52,
+                    minHeight: 56,
                     border: 'none',
-                    borderRadius: 16,
+                    borderRadius: 28,
                     background: contacting ? '#8EDDA9' : '#25D366',
                     color: 'var(--cf-navy)', // white on WhatsApp green is only 2:1
                     fontSize: 15,
@@ -1183,9 +1156,9 @@ function ListingDetailsSheet({
                   {contacting ? (
                     <LoaderCircle size={18} className="cf-spin" />
                   ) : (
-                    <MessageCircle size={18} />
+                    <WhatsAppMark />
                   )}
-                  {contacting ? 'Connecting...' : 'Chat with seller'}
+                  {contacting ? 'Connecting...' : 'Chat on WhatsApp'}
                 </motion.button>
               </div>
             </>
