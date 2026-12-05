@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Download, Smartphone, ShieldCheck, ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Download, FileText, LifeBuoy, ShieldCheck, Smartphone } from 'lucide-react';
 import { SITE } from '../lib/site';
 import './info-pages.css';
 
@@ -18,7 +18,7 @@ function Section({ title, children }) {
 function Steps({ items }) {
   return (
     <ol className="cf-info-steps">
-      {items.map((t, i) => <li key={i}>{t}</li>)}
+      {items.map((t, i) => <li key={i}><span className="cf-step-num" aria-hidden="true">{i + 1}</span><span>{t}</span></li>)}
     </ol>
   );
 }
@@ -26,6 +26,7 @@ function Steps({ items }) {
 /* ---------------- Download ---------------- */
 function DownloadPage({ go }) {
   const [apk, setApk] = useState('checking');
+  const [device, setDevice] = useState(() => (/iphone|ipad|ipod/i.test(navigator.userAgent || '') ? 'ios' : 'android'));
   useEffect(() => {
     let alive = true;
     fetch(SITE.apkPath, { method: 'HEAD' })
@@ -67,22 +68,27 @@ function DownloadPage({ go }) {
 
       <Section title="Install from your browser (no file needed)">
         <div id="install-browser" />
-        <h3>Android (Chrome)</h3>
-        <Steps items={[
-          'Open this site in Chrome.',
-          'Tap the three dots at the top right.',
-          'Tap Install app (or Add to Home screen), then Install.',
-        ]} />
-        <h3>iPhone (Safari)</h3>
-        <Steps items={[
-          'Open this site in Safari.',
-          'Tap the Share button (the square with an arrow).',
-          'Tap Add to Home Screen, then Add.',
-        ]} />
+        <div className="cf-info-tabs" role="tablist" aria-label="Choose your phone">
+          <button type="button" role="tab" aria-selected={device === 'android'} className={device === 'android' ? 'on' : ''} onClick={() => setDevice('android')}>Android (Chrome)</button>
+          <button type="button" role="tab" aria-selected={device === 'ios'} className={device === 'ios' ? 'on' : ''} onClick={() => setDevice('ios')}>iPhone (Safari)</button>
+        </div>
+        {device === 'android' ? (
+          <Steps items={[
+            'Open this site in Chrome.',
+            'Tap the three dots at the top right.',
+            'Tap Install app (or Add to Home screen), then Install.',
+          ]} />
+        ) : (
+          <Steps items={[
+            'Open this site in Safari.',
+            'Tap the Share button (the square with an arrow).',
+            'Tap Add to Home Screen, then Add.',
+          ]} />
+        )}
       </Section>
 
       <Section title="Why it is safe">
-        <ul className="cf-info-list">
+        <ul className="cf-info-list ticks">
           <li>Only students with a verified @kuhes.ac.mw email can sign up.</li>
           <li>Payments go through mobile money. We never see your PIN.</li>
           <li>Sellers' phone numbers are only shown to signed-in students.</li>
@@ -103,6 +109,7 @@ function HelpPage({ go }) {
   return (
     <>
       <div className="cf-info-hero small">
+        <span className="cf-info-badge"><LifeBuoy size={26} /></span>
         <h1>How to use CampusFlip</h1>
         <p>Everything you need in a few minutes.</p>
       </div>
@@ -110,7 +117,7 @@ function HelpPage({ go }) {
         <Steps items={[
           'Tap Sign up and enter your @kuhes.ac.mw email and a password.',
           'Open the verification email we send you and tap the link. Check your spam folder if it is not there.',
-          'Sign in. New students get 2 free listings as a welcome gift.',
+          'Sign in. New students get 5 free listings as a welcome gift.',
           'Add your WhatsApp number under Account → Personal details so buyers can reach you.',
         ]} />
       </Section>
@@ -154,9 +161,9 @@ function PrivacyPage() {
   return (
     <>
       <div className="cf-info-hero small">
-        <ShieldCheck size={32} />
+        <span className="cf-info-badge"><ShieldCheck size={26} /></span>
         <h1>Privacy Policy</h1>
-        <p>Last updated {SITE.updated}</p>
+        <p className="cf-info-updated">Last updated {SITE.updated}</p>
       </div>
       <Section title="Who we are">
         <p>{SITE.name} is a student marketplace for {SITE.university}, run by the {SITE.name} team. If you have a question about your information, write to <MailLink />.</p>
@@ -217,8 +224,9 @@ function TermsPage() {
   return (
     <>
       <div className="cf-info-hero small">
+        <span className="cf-info-badge"><FileText size={26} /></span>
         <h1>Terms of Use</h1>
-        <p>Last updated {SITE.updated}</p>
+        <p className="cf-info-updated">Last updated {SITE.updated}</p>
       </div>
       <Section title="Using CampusFlip">
         <p>CampusFlip lets {SITE.university} students list and find items and services. By signing up you agree to these terms and to our Privacy Policy.</p>
@@ -256,17 +264,62 @@ function TermsPage() {
 
 const PAGES = { download: DownloadPage, help: HelpPage, privacyPolicy: PrivacyPage, terms: TermsPage };
 
+const TITLES = { download: 'Get the app', help: 'Help', privacyPolicy: 'Privacy Policy', terms: 'Terms of Use' };
+const slug = text => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 export default function InfoPages({ page, onBack, onGo }) {
   const Page = PAGES[page];
+  const [toc, setToc] = useState([]);
+  const [active, setActive] = useState('');
   useEffect(() => { document.title = `CampusFlip — ${page === 'privacyPolicy' ? 'Privacy Policy' : page[0].toUpperCase() + page.slice(1)}`; }, [page]);
+
+  // Build the "jump to" chips from the page's own section headings, and highlight the one being read.
+  useEffect(() => {
+    const sections = [...document.querySelectorAll('.cf-info-body .cf-info-section')];
+    const items = sections.map(el => {
+      const title = el.querySelector('h2')?.textContent || '';
+      el.id = slug(title);
+      return { id: el.id, title };
+    }).filter(i => i.id);
+    setToc(items.length >= 5 ? items : []);
+    setActive(items[0]?.id || '');
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const seen = new Map();
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => seen.set(e.target.id, e.isIntersecting));
+      const first = items.find(i => seen.get(i.id));
+      if (first) setActive(first.id);
+    }, { rootMargin: '-120px 0px -55% 0px' });
+    sections.forEach(el => io.observe(el));
+    return () => io.disconnect();
+  }, [page]);
+
+  useEffect(() => {
+    document.querySelector('.cf-info-chip.on')?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  }, [active]);
+
   if (!Page) return null;
   return (
     <main className="cf-info">
       <header className="cf-info-top">
         <button type="button" onClick={onBack} aria-label="Go back"><ArrowLeft size={19} /></button>
-        <span>CampusFlip</span>
+        <span>{TITLES[page] || 'CampusFlip'}</span>
       </header>
-      <div className="cf-info-body">
+      {toc.length > 0 && (
+        <nav className="cf-info-toc" aria-label="Jump to a section">
+          {toc.map(i => (
+            <button
+              key={i.id}
+              type="button"
+              className={`cf-info-chip${active === i.id ? ' on' : ''}`}
+              onClick={() => { document.getElementById(i.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setActive(i.id); }}
+            >
+              {i.title}
+            </button>
+          ))}
+        </nav>
+      )}
+      <div className="cf-info-body" key={page}>
         <Page go={onGo} />
         <footer className="cf-info-footer">
           <button type="button" onClick={() => onGo('/privacy-policy')}>Privacy Policy</button>

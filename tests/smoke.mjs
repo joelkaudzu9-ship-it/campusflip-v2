@@ -27,6 +27,16 @@ try {
   await wait(1200);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/home.png` });
 
+  await page.getByRole('button', { name: /Wanted & Free/ }).first().click(); await wait(1500);
+  const wantedCards = await page.locator('.cf-listings-grid .cf-card, .cf-listings-grid article, .cf-listings-grid [class*="product"]').count();
+  check('Wanted & Free tab shows its items right after switching (no refresh needed)', (await page.locator('.subhead h2').innerText()) === 'Wanted & Free' && (await page.locator('.cf-listings-grid').innerText()).length > 20 && !(await page.locator('.cf-listings-grid').innerText()).includes('Finding listings'), `cards=${wantedCards}`);
+  await page.getByRole('button', { name: /Marketplace/ }).first().click(); await wait(1500);
+  const postBtn = page.locator('.cf-post-button');
+  const postCx = async () => { const b = await postBtn.boundingBox(); return Math.round(b.x + b.width / 2); };
+  const postRest = await postCx();
+  await page.mouse.move(postRest, (await postBtn.boundingBox()).y + 20); await wait(500);
+  check('Post button stays centred when hovered (it used to jump sideways)', Math.abs(postRest - 195) <= 2 && Math.abs((await postCx()) - 195) <= 2, `rest=${postRest} hover=${await postCx()}`);
+  await page.mouse.move(5, 5);
   check('no uncaught errors on load', errors.length === 0, errors.slice(0, 2).join(' | '));
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   check('no horizontal scroll at 390px', overflow <= 0, `overflow=${overflow}px`);
@@ -65,7 +75,14 @@ try {
 
   await page.locator('.cf-product-card').first().click(); await wait(900);
   check('opening a listing gives it a real URL (/listing/<id>)', path() === `/listing/${ID1}`, path());
-  await page.goBack(); await wait(700);
+  const detailText = await bodyText();
+  check('the listing page shows the whole description (no "Read more" cut-off)', detailText.includes('END_OF_DESCRIPTION') && !/Read more/.test(detailText));
+  check('the contact button names WhatsApp', /Chat on WhatsApp/.test(detailText));
+  await page.goBack(); await wait(60);
+  const stillShowing = await page.evaluate(() => [...document.querySelectorAll('body *')].some(e => e.getAttribute('style')?.includes('backdrop-filter') && e.getAttribute('style')?.includes('z-index: 1100')));
+  await wait(900);
+  const goneAfter = await page.evaluate(() => ![...document.querySelectorAll('body *')].some(e => e.getAttribute('style')?.includes('z-index: 1100')));
+  check('closing a listing slides it away (still on screen just after Back, gone shortly after)', stillShowing && goneAfter, `still=${stillShowing} gone=${goneAfter}`);
   check('Back closes the listing and returns to the feed', path() === '/', path());
 
   await page.goto(`${origin}/listing/${ID1}`); await wait(2500);
@@ -162,6 +179,17 @@ try {
   await page.goto(`${origin}/post`); await wait(2500);
   check('signed in: /post opens the post screen', path() === '/post', path());
   check('the post form has no nested <form> (the WhatsApp box used to submit the whole post)', (await page.evaluate(() => document.querySelectorAll('form form').length)) === 0);
+  check('no credits: the post form still says Continue to payment', (await page.locator('.cf-post-form .cf-post-submit').innerText()).includes('Continue to payment'));
+  state.credits = 3;
+  await page.goto(`${origin}/post`); await wait(2500);
+  const creditBtn = await page.locator('.cf-post-form .cf-post-submit').innerText().catch(() => '');
+  const creditBanner = await page.locator('.cf-fee-banner').innerText().catch(() => '');
+  check('with credits: the post form says "Post listing free" and shows the credit count (read via get_referral_stats)', creditBtn.includes('Post listing free') && creditBanner.includes('3'), `${creditBtn} | ${creditBanner}`);
+  state.credits = 0;
+  check('the post form lets you choose photos before posting (no upload button, no "add photos later" box)',
+    (await page.locator('.cf-post-form .cf-choose-button').count()) === 1 &&
+    (await page.locator('.cf-post-form .cf-upload-submit').count()) === 0 &&
+    (await page.locator('.cf-post-form .cf-upload-placeholder').count()) === 0);
   if (await page.locator('.cf-wa-prompt').count()) {
     const titleBox = page.getByPlaceholder('e.g. HP laptop, barely used');
     await titleBox.fill('Keep me');
@@ -192,6 +220,27 @@ try {
     check(`${label}: header links replace the bottom bar`, m.topNav !== 'none' && m.bottomNav === 'none');
     check(`${label}: content uses the width (${m.mainWidth}px) and the grid has ${m.cols} columns`, m.mainWidth > width * 0.6 && m.cols >= 3, `main=${m.mainWidth}px cols=${m.cols}`);
     await dctx.close();
+  }
+
+  // Info pages on a phone: no sideways scroll, jump chips on long pages, device tabs on the download page
+  {
+    const ictx = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    const ip = await ictx.newPage();
+    await ip.addInitScript(() => { try { localStorage.setItem('campusflip_onboarded', 'true'); } catch { /* ignore */ } });
+    await installMock(ictx, { urls: [], adminRpc: false });
+    for (const path of ['/terms', '/privacy-policy', '/help', '/download']) {
+      await ip.goto(`${origin}${path}`); await wait(4000);
+      const ov = await ip.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      check(`info page ${path}: no horizontal scroll on a 360px phone`, ov <= 0, `overflow=${ov}px`);
+    }
+    await ip.goto(`${origin}/terms`); await wait(4000);
+    check('terms page shows jump-to-section chips', await ip.locator('.cf-info-chip').count() >= 5);
+    await ip.locator('.cf-info-chip').nth(1).click(); await wait(900);
+    check('tapping a chip highlights it', await ip.locator('.cf-info-chip.on').count() === 1);
+    await ip.goto(`${origin}/download`); await wait(4000);
+    await ip.getByRole('tab', { name: /iPhone/ }).click();
+    check('download page switches to iPhone steps', await ip.getByText('Add to Home Screen').count() > 0);
+    await ictx.close();
   }
 
   await browser.close();
