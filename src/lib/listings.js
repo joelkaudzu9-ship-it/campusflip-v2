@@ -173,6 +173,24 @@ export async function fetchActiveCount() {
   return !error && typeof count === 'number' ? count : null;
 }
 
+/** Boosted sale listings still inside their boost window, newest boost first. Used when no flash deal is running. */
+export async function fetchFeaturedListings(limit = 8) {
+  const now = new Date().toISOString();
+  const { data, error } = await supabase
+    .from('listings')
+    .select(`${LISTING_COLUMNS}, categories(name, slug), ${LISTING_RELATIONS}`)
+    .eq('status', 'active')
+    .eq('kind', 'sale')
+    .eq('is_boosted', true)
+    .gt('boost_expires_at', now)
+    .order('boost_expires_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  const rows = data || [];
+  const sellers = await fetchSellerProfiles(rows.map(r => r.seller_id));
+  return rows.map(row => mapListing(row, sellers[row.seller_id]));
+}
+
 /** Flash-deal listings open with their deal price. */
 export const dealToListing = deal => ({
   ...deal,

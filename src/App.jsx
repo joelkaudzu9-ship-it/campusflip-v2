@@ -3,12 +3,12 @@ import { useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Plus } from 'lucide-react';
 
-import { supabase } from './lib/supabase';
+import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { disablePush } from './lib/push';
 import { setMonitoringUser } from './lib/monitoring';
 import { safeStorage } from './lib/safeStorage';
 import { PATHS, navItemFor, parseRoute } from './lib/routes';
-import { fetchListingById } from './lib/listings';
+import { fetchFeaturedListings, fetchListingById } from './lib/listings';
 import { useAppNav } from './hooks/useAppNav';
 import { useSession } from './hooks/useSession';
 import { useFeed } from './hooks/useFeed';
@@ -32,6 +32,7 @@ import FilterSheet from './components/home/FilterSheet';
 import SearchBar from './components/home/SearchBar';
 import FilterBar from './components/home/FilterBar';
 import FlashDeals from './components/home/FlashDeals';
+import FeaturedStrip from './components/home/FeaturedStrip';
 import Feed from './components/home/Feed';
 import JoinBanner from './components/home/JoinBanner';
 import BottomNav from './components/home/BottomNav';
@@ -85,6 +86,13 @@ export default function App() {
     if (wasOffline.current) { wasOffline.current = false; reload(); }
   }, [online, reload]);
   const { deals, refresh: refreshDeals } = useFlashDeals();
+  const [featured, setFeatured] = useState([]);
+  useEffect(() => {
+    if (deals.length || !isSupabaseConfigured || !supabase) { setFeatured([]); return undefined; }
+    let cancelled = false;
+    fetchFeaturedListings().then(list => { if (!cancelled) setFeatured(list); }).catch(() => { if (!cancelled) setFeatured([]); });
+    return () => { cancelled = true; };
+  }, [deals.length]);
   const { saved, toggle: toggleSave } = useSavedListings(userId, {
     onNeedAuth: () => setShowAuth(true),
     onToast: ping,
@@ -312,7 +320,9 @@ export default function App() {
         <main className="cf-app-main">
           {deals.length
             ? <FlashDeals deals={deals} onOpen={openListing} />
-            : <HomeGreeting session={session} totalListings={totalListings} onNewListing={openPost} />}
+            : featured.length
+              ? <FeaturedStrip items={featured} onOpen={openListing} totalListings={totalListings} />
+              : <HomeGreeting session={session} totalListings={totalListings} onNewListing={openPost} />}
           <SearchBar
             onOpen={() => go(PATHS.search)}
             onFilters={() => setShowFilters(true)}

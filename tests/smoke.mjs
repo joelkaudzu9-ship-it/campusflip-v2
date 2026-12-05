@@ -222,6 +222,19 @@ try {
     await dctx.close();
   }
 
+  // Featured row fills the flash slot (full price) when no flash deal is running
+  {
+    const fctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    const fp = await fctx.newPage();
+    await installMock(fctx, { urls: [], adminRpc: false });
+    await fp.addInitScript(() => { try { localStorage.setItem('campusflip_onboarded', 'true'); } catch { /* ignore */ } });
+    await fp.goto(`${origin}/`); await wait(4500);
+    check('home shows a Featured row of boosted items when no flash deal runs', await fp.locator('.cf-featured-card').count() > 0);
+    const price = await fp.locator('.cf-featured-card b').first().innerText().catch(() => '');
+    check('featured card shows the normal price', /MK\s*45,000/.test(price), price);
+    await fctx.close();
+  }
+
   // Info pages on a phone: no sideways scroll, jump chips on long pages, device tabs on the download page
   {
     const ictx = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
