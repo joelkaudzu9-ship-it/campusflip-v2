@@ -1,10 +1,12 @@
 name: Database backup
 
-# Every Sunday (and on demand) this saves an encrypted copy of the database as a
-# downloadable file on the run page. Setup steps are in supabase/README.md.
+# Every night (and on demand) this saves an encrypted copy of the database as a
+# downloadable file on the run page. Because it connects to the database every night,
+# it also stops the free Supabase project from being paused for inactivity.
+# Setup steps are in supabase/README.md.
 on:
   schedule:
-    - cron: '0 2 * * 0'
+    - cron: '30 1 * * *'
   workflow_dispatch:
 
 permissions:
@@ -52,5 +54,5 @@ jobs:
         with:
           name: campusflip-backup-${{ env.STAMP }}
           path: campusflip-${{ env.STAMP }}.dump.gpg
-          retention-days: 60
+          retention-days: 30
           if-no-files-found: error
