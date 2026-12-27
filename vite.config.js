@@ -19,7 +19,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon-192.png', 'icon-512.png', 'icon-512-maskable.png'],
+      includeAssets: ['logo.png', 'logo-mark.png', 'icon-192.png', 'icon-512.png', 'icon-512-maskable.png'],
       manifest: {
         name: 'CampusFlip — Buy. Sell. Meet.',
         short_name: 'CampusFlip',

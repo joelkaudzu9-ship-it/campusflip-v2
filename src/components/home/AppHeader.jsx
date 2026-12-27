@@ -8,7 +8,7 @@ export default function AppHeader({ session, avatar, current, onSelectNav, onOpe
   return (
     <header className="top cf-header">
       <Link className="brand cf-brand" to="/" aria-label="CampusFlip home">
-        <span className="mark">CF</span>
+        <img className="mark" src="/logo-mark.png" width="40" height="40" alt="" />
         <span><b>Campus<span>Flip</span></b><small>Buy. Sell. <em>Meet.</em></small></span>
       </Link>
       <nav className="cf-top-nav" aria-label="Main">

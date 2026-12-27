@@ -4516,3 +4516,8 @@ p { line-height: 1.65; }
   padding: 10px 8px; border-radius: 10px; border: 1px dashed var(--cf-success);
   background: transparent; color: var(--cf-success); font-size: 12px; font-weight: 800; cursor: default;
 }
+
+/* Real logo in the header and splash screen */
+.cf-brand img.mark { width: 40px; height: 40px; border-radius: 12px; object-fit: cover; background: #01061a; box-shadow: 0 6px 16px rgba(16,28,58,.25); display: block; }
+.cf-brand img.mark::after { content: none; }
+.cf-splash-image { width: min(62vw, 240px); height: auto; border-radius: 50%; filter: drop-shadow(0 18px 36px rgba(16,28,58,.32)); }
